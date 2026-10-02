@@ -33,11 +33,12 @@ from simplestats2_config import config # Our configuration information.
 
 class LogLine:
     def __init__(self, line):
-        m = re.match(r'(.*?) .*?\[(..)/(...)/(....):(..):(..):(..).*?\] "(GET /bitstreams/.{36}/download|GET /server/api/core/bitstreams/.{36}/content)', line)
+        m = re.match(r'(.*?) .*?\[(..)/(...)/(....):(..):(..):(..).*?\] "GET /server/api/core/bitstreams/(.{36})/content.*?" (.*?) (.*?) ".*?" (.*)', line)
+        if not m:
+            m = re.match(r'(.*?) .*?\[(..)/(...)/(....):(..):(..):(..).*?\] "GET /bitstreams/(.{36})/download.*?" (.*?) (.*?) ".*?" (.*)', line)
 
         if m:
-            ip_addr, day, month, year, hour, minute, second, rest = m.groups()
-            bitstream_id = re.match(r'.*/bitstreams/(.{36})/.*', rest).groups()[0]
+            ip_addr, day, month, year, hour, minute, second, bitstream_id, http_status, size, user_agent = m.groups()
             month = {'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4,
                      'May': 5, 'Jun': 6, 'Jul': 7, 'Aug': 8,
                      'Sep': 9, 'Oct': 10,'Nov': 11,'Dec': 12}[month]
@@ -52,6 +53,9 @@ class LogLine:
             self.month = month
             self.ip_addr = ip_addr
             self.bitstream_id = bitstream_id
+            self.http_status = int(http_status)
+            self.size = int(size)
+            self.user_agent = user_agent
         else:
             raise ValueError
 
@@ -397,6 +401,11 @@ def count_downloads_from_logs(ip_exclude_file, log_files, bitstreams,
                 except KeyError:
                     continue
                 if not bitstream.is_original_bitstream():
+                    continue
+
+                if log_line.http_status != 200:
+                    continue
+                if log_line.size != bitstream.n_bytes:
                     continue
 
                 exclude_this_line = False
