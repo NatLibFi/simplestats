@@ -1,0 +1,10 @@
+# This file is used to exclude certain HTTP User-Agent values when counting
+# downloads. More specifically, if a log line's User-Agent string contains
+# any of the strings listed below, the entire log line is skipped.
+#
+# Empty lines and lines beginning with # are ignored.
+#
+# Some examples below:
+
+Googlebot
+Meta AI
