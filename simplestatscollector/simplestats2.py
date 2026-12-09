@@ -335,16 +335,23 @@ def create_objects(cursor, existing_bitstreams):
     return (communities, collections, items, bitstreams)
     
 
+def read_user_agent_exclude_file(user_agent_exclude_file):
+    with open(user_agent_exclude_file, 'r') as f:
+        return frozenset(filter(lambda line: line != '' and line[0] != '#',
+                                [x[:-1] for x in f.readlines()]))
+
 def read_ip_exclude_file(ip_exclude_file):
     with open(ip_exclude_file, 'r') as f:
         return frozenset(map(ip_network,
                              filter(lambda line: line != '' and line[0] != '#',
                                     [x[:-1] for x in f.readlines()])))
 
-def count_downloads_from_logs(ip_exclude_file, log_files, bitstreams,
+def count_downloads_from_logs(user_agent_exclude_file, ip_exclude_file,
+                              log_files, bitstreams,
                               trust_mtime=False,
                               start_time=None, stop_time=None):
 
+    user_agents_to_exlude = read_user_agent_exclude_file(user_agent_exclude_file)
     ips_networks_to_exclude = read_ip_exclude_file(ip_exclude_file)
     pattern = re.compile('ip_addr=(.*?):')
     downloads = set()
@@ -376,6 +383,14 @@ def count_downloads_from_logs(ip_exclude_file, log_files, bitstreams,
 
                 if stop_time and log_line.get_time() > stop_time:
                     break # Skip the whole file.
+
+                exclude_this_line = False
+                for user_agent in user_agents_to_exlude:
+                    if user_agent in log_line.user_agent:
+                        exclude_this_line = True
+                        break
+                if exclude_this_line == True:
+                    continue # Skip this line
 
                 try:
                     ip_addr = ip_address(log_line.ip_addr)
@@ -650,6 +665,7 @@ statistics between April 2007 and December 2008:
     input_db = config['input_db']
     output_db = config['output_db']
     log_files = config['log_files']
+    user_agent_exclude_file = config['user_agent_exclude_file']
     ip_exclude_file = config['ip_exclude_file']
 
     print("Reading existing item/bitstream relations from the simplestats database...")
@@ -664,8 +680,8 @@ statistics between April 2007 and December 2008:
     db.close()
 
     print("Reading log files...")
-    count_downloads_from_logs(ip_exclude_file, log_files, bitstreams,
-                              False, start_time, stop_time)
+    count_downloads_from_logs(user_agent_exclude_file, ip_exclude_file, log_files,
+                              bitstreams, False, start_time, stop_time)
 
     print("Writing to the database...")
     db = connect_to_db(output_db)
